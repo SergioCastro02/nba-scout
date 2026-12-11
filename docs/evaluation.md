@@ -50,15 +50,27 @@ delay the provider reports (`retryDelay`), capped at 60s.
 
 ## Sample run
 
-[`eval_sample_run.md`](eval_sample_run.md) is a committed `--judge` baseline. What
-it currently surfaces:
+[`eval_sample_run.md`](eval_sample_run.md) is the committed `--judge` run. How it got
+there:
 
-- **`rules-play-in`** — the router misclassifies "which seeds play in the play-in
-  tournament?" and retrieval misses the *Play-In Tournament* section. A real
-  routing + recall gap.
-- **`stats-scoring-leader-2023-24`** — the answer names one scoring leader but
-  doesn't distinguish "highest average" (Embiid) from "won the title" (Doncic).
-- Faithfulness is 1.0 across the pure-rules answers — the RAG grounding holds.
+1. The first baseline (context recall 0.85, route accuracy 0.92, correctness 0.96)
+   exposed two real problems:
+   - `rules-play-in`: the router sent "which seeds play in the play-in tournament?"
+     to `stats` (the word "seeds"), so the knowledge base was never queried.
+   - `stats-scoring-leader-2023-24`: the answer named one scoring leader without
+     separating the highest average (Embiid, 39 games) from the official title
+     (Doncic).
+2. Fixes: the router prompt now decides by what is asked rather than keywords, with
+   examples; `stat_leaders` returns games played and the stats prompt asks for the
+   average-vs-title distinction.
+3. A later run showed `faithfulness = 0.00` on one case. Re-running that case gave 1.0:
+   the judge had returned an unparseable reply, which the code recorded as a real 0.
+   The judge now retries once and, if it still fails, leaves the case unscored and
+   says so.
+4. Current run: every metric 1.0.
 
-That is the point of the harness: it turns "seems fine" into a number that moves
-when something regresses.
+**Read that last number with care.** The golden set is 13 cases written by the same
+person who wrote the 25-chunk corpus, and the router fix was made after seeing the
+failing case, so this is no longer an independent test of it. A perfect score on a
+saturated set says the regressions are covered, not that the system is perfect.
+The next step is a harder corpus (the full CBA PDF) and more cases written blind.

@@ -61,8 +61,27 @@ def test_correctness_clamps_out_of_range_scores():
     assert answer_correctness(_FakeJudge('{"score": -1, "reason": "x"}'), "a", ["p"]).score == 0.0
 
 
-def test_judge_handles_missing_json():
-    assert faithfulness(_FakeJudge("no json here"), "a", "c").score == 0.0
+def test_unparseable_judge_reply_is_not_scored_as_zero():
+    # a parse failure must surface as "no score", never as a real 0.0
+    assert faithfulness(_FakeJudge("no json here"), "a", "c").score is None
+
+
+def test_judge_retries_once_after_a_bad_reply():
+    class _Flaky:
+        def __init__(self):
+            self.calls = 0
+
+        def invoke(self, _prompt):
+            from langchain_core.messages import AIMessage
+
+            self.calls += 1
+            return AIMessage(
+                content="oops" if self.calls == 1 else '{"score": 0.8, "reason": "ok"}'
+            )
+
+    judge = _Flaky()
+    assert faithfulness(judge, "a", "c").score == 0.8
+    assert judge.calls == 2
 
 
 # --- runner ------------------------------------------------------------- #

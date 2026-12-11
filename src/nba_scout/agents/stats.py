@@ -14,7 +14,11 @@ _SYSTEM = (
     "You answer NBA statistics questions using the provided tools. "
     "Resolve player names with find_player before calling player_career_stats. "
     "Seasons are 'YYYY-YY'. Report the numbers you retrieved; do not guess. "
-    "If a tool returns an error, say what failed."
+    "If a tool returns an error, say what failed. "
+    "When reporting league leaders, include games played. Official statistical "
+    "titles require a minimum number of games, so if the top average belongs to a "
+    "player with far fewer games than the others, say that, and distinguish the "
+    "highest average from the player who actually won the title."
 )
 
 

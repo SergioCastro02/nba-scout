@@ -93,7 +93,7 @@ def stat_leaders(season: str, stat: str = "points", limit: int = 5) -> list[dict
     rows.sort(key=lambda r: r.get(field) or 0, reverse=True)
     return [
         {"rank": i + 1, "player": r["PLAYER_NAME"], "team": r["TEAM_ABBREVIATION"],
-         "value": round(r[field] or 0, 1)}
+         "games": r["GP"], "value": round(r[field] or 0, 1)}
         for i, r in enumerate(rows[: min(limit, 25)])
     ]
 

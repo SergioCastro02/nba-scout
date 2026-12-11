@@ -45,7 +45,7 @@ def route_exact_match(actual: list[str], expected: list[str]) -> bool:
 # Quality metrics — LLM as judge                                               #
 # --------------------------------------------------------------------------- #
 class _Judgement(BaseModel):
-    score: float
+    score: float | None  # None = the judge's reply could not be parsed (not a real 0)
     reason: str
 
 
@@ -67,16 +67,29 @@ _CORRECTNESS_PROMPT = (
 )
 
 
-def _judge(llm, prompt: str) -> _Judgement:
-    raw = llm.invoke(prompt)
+def _parse_judgement(raw) -> _Judgement | None:
     text = getattr(raw, "content", raw)
     if isinstance(text, list):
         text = "".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in text)
     match = re.search(r"\{.*\}", str(text), re.DOTALL)
     if not match:
-        return _Judgement(score=0.0, reason="judge returned no JSON")
-    data = json.loads(match.group(0))
-    return _Judgement(score=max(0.0, min(1.0, float(data["score"]))), reason=data.get("reason", ""))
+        return None
+    try:
+        data = json.loads(match.group(0))
+        score = max(0.0, min(1.0, float(data["score"])))
+    except (ValueError, KeyError, TypeError):
+        return None
+    return _Judgement(score=score, reason=str(data.get("reason", "")))
+
+
+def _judge(llm, prompt: str, attempts: int = 2) -> _Judgement:
+    """Ask the judge; retry once on an unparseable reply. A reply that still cannot
+    be parsed yields score=None, which callers must not treat as a real score."""
+    for _ in range(attempts):
+        parsed = _parse_judgement(llm.invoke(prompt))
+        if parsed is not None:
+            return parsed
+    return _Judgement(score=None, reason="judge reply could not be parsed")
 
 
 def faithfulness(llm, answer: str, context: str) -> _Judgement:
