@@ -72,8 +72,22 @@ same region before deploying, or `InvokeModel` returns `AccessDeniedException`.
 RDS `db.t4g.micro` + 1 Fargate task + 1 ALB ≈ ~US$30–40/month. `terraform destroy`
 when done.
 
-## CI/CD
+## CI/CD (OIDC, no stored keys)
 
-`.github/workflows/ci.yml` builds the image and runs `terraform validate` on every
-PR. For continuous deploy, add an OIDC role and a job that runs the build/push/
-update-service steps above.
+`infra/oidc.tf` creates an IAM role that only this repo's `main` branch can assume
+through GitHub's OIDC token. Its policy is limited to pushing to this ECR repo and
+updating the API service. After `terraform apply`:
+
+1. Repo Settings -> Secrets and variables -> Actions -> **Variables**:
+   `AWS_DEPLOY_ROLE_ARN` = `terraform output -raw deploy_role_arn`, `AWS_REGION` = your region.
+2. Settings -> Environments -> create `production` (optionally require approval).
+3. Actions -> "Deploy to AWS" -> Run workflow (it runs lint and tests first).
+
+The workflow is manual (`workflow_dispatch`) so a push never spends money.
+
+**One OIDC provider per AWS account.** If the account already has the GitHub provider
+(for example the `nba-mcp-server` stack created it), set
+`create_github_oidc_provider = false` here, or the apply fails with
+`EntityAlreadyExists`.
+
+`.github/workflows/ci.yml` builds the image and runs `terraform validate` on every PR.

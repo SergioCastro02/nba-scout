@@ -215,7 +215,7 @@ pytest
 - [x] Stats agent talks to `nba-mcp-server` over MCP when `NBA_SCOUT_MCP_SERVER_URL` is set (falls back to local `nba_api` tools if unreachable)
 - [x] OpenTelemetry traces (OTLP export; metrics still to do)
 - [x] Multilingual embeddings: measured and documented (opt-in via `NBA_SCOUT_FASTEMBED_MODEL`, see [`docs/evaluation.md`](docs/evaluation.md)); the KB now rejects a mismatched embedding model
-- [ ] Continuous deploy (GitHub OIDC → push image → roll service)
+- [x] Continuous deploy workflow (GitHub OIDC → ECR → ECS, manual trigger; needs an `apply` first)
 
 ## License
 
