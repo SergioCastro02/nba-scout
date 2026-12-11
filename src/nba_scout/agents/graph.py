@@ -13,6 +13,7 @@ from functools import lru_cache
 
 from langgraph.graph import END, START, StateGraph
 
+from ..telemetry import traced
 from .router import route, route_selector
 from .rules import run_rules_agent
 from .state import AssistantState
@@ -22,10 +23,10 @@ from .synthesis import run_synthesis
 
 def build_graph() -> StateGraph:
     g = StateGraph(AssistantState)
-    g.add_node("router", route)
-    g.add_node("rules", run_rules_agent)
-    g.add_node("stats", run_stats_agent)
-    g.add_node("synthesis", run_synthesis)
+    g.add_node("router", traced("router")(route))
+    g.add_node("rules", traced("rules")(run_rules_agent))
+    g.add_node("stats", traced("stats")(run_stats_agent))
+    g.add_node("synthesis", traced("synthesis")(run_synthesis))
 
     g.add_edge(START, "router")
     g.add_conditional_edges("router", route_selector, ["rules", "stats"])

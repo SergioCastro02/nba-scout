@@ -24,6 +24,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from .. import __version__
 from ..config import get_settings
+from ..telemetry import setup_telemetry
 from .schemas import AskRequest, AskResponse, HealthResponse, Source
 
 log = logging.getLogger("nba_scout.api")
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
         summary="Multi-agent NBA assistant: rulebook/CBA knowledge base + live stats.",
         lifespan=_lifespan,
     )
+    setup_telemetry(app)  # no-op unless an OTLP endpoint / console tracing is configured
 
     @app.middleware("http")
     async def add_request_context(request: Request, call_next):

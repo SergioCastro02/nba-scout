@@ -104,12 +104,34 @@ JSON line with method, path, status and latency.
 
 ### Tracing
 
-Set these in the environment and every graph run is captured as a LangSmith trace
-(one span per node, with latency and token counts):
+**LangSmith** (LLM-level traces: prompts, tokens, latency per call). Set these and
+every graph run is captured:
 
 ```bash
 export LANGSMITH_TRACING=true
 export LANGSMITH_API_KEY=lsv2_...
+```
+
+**OpenTelemetry** (service-level traces, vendor-neutral). Install the extra and point
+it at any OTLP/HTTP collector (Jaeger, Grafana Tempo, Datadog, AWS X-Ray via the
+ADOT collector...):
+
+```bash
+pip install -e ".[otel]"
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+nba-scout serve
+```
+
+Each request becomes a trace: the FastAPI span with one child span per graph node
+(`node.router`, `node.rules`, `node.stats`, `node.synthesis`), carrying the routing
+decision, retrieved-chunk count and answer length. For a quick look without a
+collector, use `NBA_SCOUT_OTEL_CONSOLE=true`. With the extra missing or tracing off,
+the code paths are no-ops.
+
+```bash
+# local viewer
+docker run --rm -p 16686:16686 -p 4318:4318 jaegertracing/all-in-one
+# then open http://localhost:16686
 ```
 
 ## With Postgres + pgvector (Docker)
@@ -185,7 +207,7 @@ pytest
 - [x] Evaluation harness: retrieval + route + faithfulness + correctness
 - [x] Docker image + Terraform (ECS Fargate, RDS Postgres, Bedrock)
 - [x] Stats agent talks to `nba-mcp-server` over MCP when `NBA_SCOUT_MCP_SERVER_URL` is set (falls back to local `nba_api` tools if unreachable)
-- [ ] OpenTelemetry export (spans + metrics)
+- [x] OpenTelemetry traces (OTLP export; metrics still to do)
 - [ ] Multilingual embeddings (bge-m3) — cross-lingual recall is weak with bge-small-en
 - [ ] Continuous deploy (GitHub OIDC → push image → roll service)
 

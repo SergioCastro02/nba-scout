@@ -58,7 +58,9 @@ def _cmd_serve(args: argparse.Namespace) -> None:
 
 def _cmd_chat(args: argparse.Namespace) -> None:
     from .agents import answer_question
+    from .telemetry import setup_telemetry
 
+    setup_telemetry()
     state = answer_question(args.question)
     print(f"route: {', '.join(state.get('route', []))}\n")
     print(state["answer"])
