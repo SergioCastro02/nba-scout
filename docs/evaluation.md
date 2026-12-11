@@ -74,3 +74,26 @@ person who wrote the 25-chunk corpus, and the router fix was made after seeing t
 failing case, so this is no longer an independent test of it. A perfect score on a
 saturated set says the regressions are covered, not that the system is perfect.
 The next step is a harder corpus (the full CBA PDF) and more cases written blind.
+
+## Against the full CBA
+
+The same golden set, re-run after indexing the full 2023 CBA PDF alongside the
+summaries (2264 chunks instead of 25): [`eval_full_corpus.md`](eval_full_corpus.md).
+
+| | summaries only | + full CBA |
+|---|---|---|
+| context recall | 1.00 | 1.00 |
+| reciprocal rank | 1.00 | 0.94 |
+| faithfulness | 1.00 | 1.00 |
+| correctness | 1.00 | 1.00 |
+
+The one change is `cba-second-apron` (RR 0.25): three pages of the real CBA about
+second-apron restrictions now outrank the summary section, with near-identical
+similarity (0.818 vs 0.813). Those pages answer the question as well as the summary
+does, so this is a limit of the metric, which only credits the section name written
+into the golden case, not a retrieval failure. A better metric would accept any
+retrieved passage containing the required facts.
+
+What the run does show: with 90x more text and legal wording, the router still picks
+the right specialists and the answers stay grounded. It does not show anything about
+the rulebook, which is not indexed (no stable PDF URL; see the README).

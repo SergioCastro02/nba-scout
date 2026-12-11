@@ -155,12 +155,17 @@ nba-scout ingest -v && nba-scout serve
 ## Real documents
 
 The bundled corpus is short original summaries so the project runs immediately.
-To index the actual rulebook and CBA:
+To also index the full 2023 CBA (about 2,260 chunks):
 
 ```bash
-python scripts/download_corpus.py        # downloads PDFs into data/
-nba-scout ingest --data-dir data -v
+python scripts/download_corpus.py        # downloads the CBA PDF into data/
+nba-scout ingest --data-dir data -v      # ~10 minutes on CPU with the local embedder
 ```
+
+The NBA rulebook has no stable PDF URL: download it manually from
+https://official.nba.com/rulebook/, save it as `data/NBA Official Rulebook.pdf`, and
+ingest again. `data/` is gitignored; the documents are not redistributed.
+Results with the full CBA indexed are in [`docs/evaluation.md`](docs/evaluation.md).
 
 ## Configuration
 
