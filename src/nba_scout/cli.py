@@ -28,9 +28,10 @@ def _cmd_ask(args: argparse.Namespace) -> None:
 
 
 def _cmd_eval(args: argparse.Namespace) -> None:
-    from .eval import DATASET, render_markdown, run_eval
+    from .eval import DATASET, DATASET_PT, render_markdown, run_eval
 
-    cases = DATASET[: args.limit] if args.limit else DATASET
+    dataset = DATASET_PT if args.dataset == "pt" else DATASET
+    cases = dataset[: args.limit] if args.limit else dataset
     judge = None
     if args.judge and not args.retrieval_only:
         from .llm import get_chat_model
@@ -109,6 +110,9 @@ def main() -> None:
     )
     p_eval.add_argument("--limit", type=int, default=0, help="run only the first N cases")
     p_eval.add_argument(
+        "--dataset", choices=["en", "pt"], default="en", help="golden set language (default en)"
+    )
+    p_eval.add_argument(
         "--pace",
         type=float,
         default=0.0,
@@ -128,7 +132,14 @@ def main() -> None:
         level=logging.INFO if args.verbose else logging.WARNING,
         format="%(levelname)s %(name)s: %(message)s",
     )
-    args.func(args)
+    try:
+        args.func(args)
+    except Exception as e:  # noqa: BLE001
+        from .retrieval import EmbeddingMismatchError
+
+        if isinstance(e, EmbeddingMismatchError):
+            raise SystemExit(f"error: {e}") from None
+        raise
 
 
 if __name__ == "__main__":

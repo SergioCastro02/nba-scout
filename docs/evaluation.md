@@ -97,3 +97,34 @@ retrieved passage containing the required facts.
 What the run does show: with 90x more text and legal wording, the router still picks
 the right specialists and the answers stay grounded. It does not show anything about
 the rulebook, which is not indexed (no stable PDF URL; see the README).
+
+## Portuguese queries and the embedding model
+
+The default embedder (`bge-small-en`) is English-only. `nba-scout eval --dataset pt`
+runs Portuguese versions of the retrieval cases (same required KB sections), so the
+embedding models can be compared directly. Summaries-only corpus, retrieval only:
+
+| embedding model | EN recall / RR | PT recall / RR |
+|---|---|---|
+| `BAAI/bge-small-en-v1.5` (default) | 1.00 / 1.00 | 0.80 / 0.53 |
+| `paraphrase-multilingual-MiniLM-L12-v2` | 1.00 / 0.94 | 1.00 / 0.93 |
+
+The multilingual model fixes Portuguese (recall 0.80 to 1.00, RR 0.53 to 0.93) for a
+small English cost (RR 1.00 to 0.94). It is not the default because the demo and
+golden set are English. To use it:
+
+```bash
+export NBA_SCOUT_FASTEMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+nba-scout ingest        # required: the vector space differs even though both are 384-d
+```
+
+Caveats: 10 cases, a 25-chunk corpus, and one run each; the PT questions were
+translated by hand. The comparison was not repeated on the full CBA.
+
+### A guard against a silent failure
+
+Both models are 384-dimensional, so switching the model without re-indexing raises no
+error and returns meaningless passages. The knowledge base now records the embedding
+model that built it, and retrieval raises `EmbeddingMismatchError` (and `/readyz`
+returns 503) if the active model differs. A KB built before this check existed has no
+recorded model and is let through.

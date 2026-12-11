@@ -175,6 +175,7 @@ See [`.env.example`](.env.example). Key vars:
 |---|---|---|
 | `NBA_SCOUT_LLM_PROVIDER` | `anthropic` | or `bedrock`, or `google` (free tier) |
 | `NBA_SCOUT_EMBEDDING_PROVIDER` | `fastembed` | or `bedrock` (set `EMBEDDING_DIM=1024`) |
+| `NBA_SCOUT_FASTEMBED_MODEL` | `BAAI/bge-small-en-v1.5` | use `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` for Portuguese; re-run `ingest` after changing |
 | `NBA_SCOUT_VECTOR_STORE` | `memory` | or `pgvector` |
 | `NBA_SCOUT_MCP_SERVER_URL` | _unset_ | e.g. `http://localhost:8000/mcp` — the stats agent uses [nba-mcp-server](https://github.com/SergioCastro02/nba-mcp-server)'s tools; unreachable → falls back to local `nba_api` |
 
@@ -213,7 +214,7 @@ pytest
 - [x] Docker image + Terraform (ECS Fargate, RDS Postgres, Bedrock)
 - [x] Stats agent talks to `nba-mcp-server` over MCP when `NBA_SCOUT_MCP_SERVER_URL` is set (falls back to local `nba_api` tools if unreachable)
 - [x] OpenTelemetry traces (OTLP export; metrics still to do)
-- [ ] Multilingual embeddings (bge-m3) — cross-lingual recall is weak with bge-small-en
+- [x] Multilingual embeddings: measured and documented (opt-in via `NBA_SCOUT_FASTEMBED_MODEL`, see [`docs/evaluation.md`](docs/evaluation.md)); the KB now rejects a mismatched embedding model
 - [ ] Continuous deploy (GitHub OIDC → push image → roll service)
 
 ## License

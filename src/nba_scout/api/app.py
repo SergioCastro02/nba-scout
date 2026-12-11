@@ -97,9 +97,12 @@ def create_app() -> FastAPI:
     async def readyz():
         """Readiness: the knowledge base is reachable and populated."""
         try:
+            from ..retrieval import check_embedding_compat
             from ..vectorstore import get_vector_store
 
-            count = get_vector_store().count()
+            store = get_vector_store()
+            count = store.count()
+            check_embedding_compat(store)
         except Exception as e:  # noqa: BLE001
             return JSONResponse(status_code=503, content={"ready": False, "detail": str(e)})
         if count <= 0:
