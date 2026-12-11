@@ -149,7 +149,7 @@ See [`.env.example`](.env.example). Key vars:
 | `NBA_SCOUT_LLM_PROVIDER` | `anthropic` | or `bedrock`, or `google` (free tier) |
 | `NBA_SCOUT_EMBEDDING_PROVIDER` | `fastembed` | or `bedrock` (set `EMBEDDING_DIM=1024`) |
 | `NBA_SCOUT_VECTOR_STORE` | `memory` | or `pgvector` |
-| `NBA_SCOUT_MCP_SERVER_URL` | _unset_ | if set, stats agent calls nba-mcp-server here |
+| `NBA_SCOUT_MCP_SERVER_URL` | _unset_ | e.g. `http://localhost:8000/mcp` — the stats agent uses [nba-mcp-server](https://github.com/SergioCastro02/nba-mcp-server)'s tools; unreachable → falls back to local `nba_api` |
 
 ## Evaluation
 
@@ -184,7 +184,7 @@ pytest
 - [x] LangSmith tracing (env-driven)
 - [x] Evaluation harness: retrieval + route + faithfulness + correctness
 - [x] Docker image + Terraform (ECS Fargate, RDS Postgres, Bedrock)
-- [ ] Stats agent talks to `nba-mcp-server` over MCP when `MCP_SERVER_URL` is set
+- [x] Stats agent talks to `nba-mcp-server` over MCP when `NBA_SCOUT_MCP_SERVER_URL` is set (falls back to local `nba_api` tools if unreachable)
 - [ ] OpenTelemetry export (spans + metrics)
 - [ ] Multilingual embeddings (bge-m3) — cross-lingual recall is weak with bge-small-en
 - [ ] Continuous deploy (GitHub OIDC → push image → roll service)

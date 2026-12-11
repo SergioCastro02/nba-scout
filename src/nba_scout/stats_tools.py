@@ -7,9 +7,15 @@ plan is to load those same tools over MCP instead (see roadmap).
 
 from __future__ import annotations
 
+import logging
+from functools import lru_cache
 from typing import Any
 
 from langchain_core.tools import tool
+
+from .config import get_settings
+
+log = logging.getLogger(__name__)
 
 _TIMEOUT = 30
 
@@ -111,6 +117,28 @@ def league_standings(season: str) -> dict[str, list[dict[str, Any]]]:
     return out
 
 
-def get_stats_tools() -> list:
-    """The tool list bound to the stats agent."""
+def local_stats_tools() -> list:
+    """Tools backed directly by nba_api (no MCP server needed)."""
     return [find_player, player_career_stats, stat_leaders, league_standings]
+
+
+@lru_cache
+def _mcp_tools(url: str) -> tuple:
+    from .mcp_tools import load_mcp_tools
+
+    return tuple(load_mcp_tools(url))
+
+
+def get_stats_tools() -> list:
+    """The tool list bound to the stats agent.
+
+    Uses the nba-mcp-server at NBA_SCOUT_MCP_SERVER_URL when set; if it can't be
+    reached, falls back to the local nba_api tools so the agent keeps working.
+    """
+    url = get_settings().mcp_server_url
+    if url:
+        try:
+            return list(_mcp_tools(url))
+        except Exception as e:  # noqa: BLE001 - degrade gracefully, never break /ask
+            log.warning("MCP server %s unavailable (%s); using local nba_api tools", url, e)
+    return local_stats_tools()
