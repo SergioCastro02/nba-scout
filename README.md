@@ -1,33 +1,57 @@
 # nba-scout
 
+[![CI](https://github.com/SergioCastro02/nba-scout/actions/workflows/ci.yml/badge.svg)](https://github.com/SergioCastro02/nba-scout/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 A multi-agent NBA assistant. It answers questions by combining a **RAG knowledge
 base** over the NBA rulebook and Collective Bargaining Agreement with **live
 statistics tools**, orchestrated as a **LangGraph** agent graph.
 
-```
-"Is a flagrant 2 an automatic ejection, and who's had the most this season?"
-        │
-        ▼  router
-   ┌────────────┬─────────────┐
-   │ rules agent│ stats agent │      rules agent  → RAG over rulebook/CBA (pgvector)
-   └────────────┴─────────────┘      stats agent  → nba-mcp-server tools / nba_api
-        │            │
-        ▼            ▼
-        └──► synthesis agent ──► grounded answer with citations
+```mermaid
+flowchart TD
+    Q["question"] --> R{"router<br/>(LLM, structured output)"}
+    R -->|rules| A["rules agent<br/>RAG over rulebook + CBA<br/>(pgvector or in-memory)"]
+    R -->|stats| B["stats agent<br/>ReAct over stats tools<br/>(nba-mcp-server or nba_api)"]
+    A --> S["synthesis<br/>keeps the [n] citations"]
+    B --> S
+    S --> O["grounded answer + sources"]
 ```
 
-> **Status:** knowledge base + LangGraph agent graph + FastAPI service (streaming)
-> + evaluation harness + Docker/Terraform for AWS all in place — see [Roadmap](#roadmap).
+The router can pick one specialist or both; when both run they run in parallel.
+A real run (Gemini free tier):
+
+```text
+$ nba-scout chat "Is a flagrant 2 an automatic ejection, and who led the NBA in points per game in 2023-24?"
+
+route: rules, stats
+
+A Flagrant 2 foul results in an automatic ejection [1].
+
+Regarding who led the NBA in points per game in 2023-24, Joel Embiid had the highest
+average at 34.7 PPG, but Luka Doncic won the official scoring title by averaging
+33.9 PPG across 70 games due to Embiid playing only 39 games (falling short of the
+minimum game requirement).
+
+knowledge-base sources:
+  - NBA Rules (summary) / Flagrant fouls
+  ...
+```
+
+> **Status:** RAG + LangGraph agents + FastAPI (streaming) + evaluation harness +
+> OpenTelemetry + Docker/Terraform for AWS are in place and tested. The AWS stack is
+> validated but has not been applied; there is no public demo yet. See the
+> [Roadmap](#roadmap).
 
 ## Design
 
 | Concern | Choice | Why |
 |---|---|---|
-| Orchestration | LangGraph | explicit state machine, inspectable, matches the JD |
+| Orchestration | LangGraph | explicit state machine with a conditional fan-out; each node is traceable |
 | LLM | Bedrock / Anthropic / Google, config-selected | one interface (`llm.get_chat_model`); deploy on Bedrock, dev on Anthropic or a free Gemini key |
 | Embeddings | fastembed (local ONNX) **or** Bedrock Titan | works offline out of the box; Titan for AWS |
 | Vector store | pgvector **or** in-memory, config-selected | `VectorStore` Protocol — prod path is Postgres, tests/quickstart use numpy |
-| Stats | `nba-mcp-server` over HTTP, or `nba_api` direct | reuses the companion MCP project |
+| Stats | [`nba-mcp-server`](https://github.com/SergioCastro02/nba-mcp-server) over MCP, or `nba_api` direct | the MCP server is a separate project; falls back to local tools if unreachable |
 
 Provider and store are chosen by env vars (`NBA_SCOUT_*`), never by code changes —
 the same container image runs locally and in AWS.
