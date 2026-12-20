@@ -43,6 +43,22 @@ knowledge-base sources:
 > validated but has not been applied; there is no public demo yet. See the
 > [Roadmap](#roadmap).
 
+## Results
+
+Measured on the golden set (13 cases) with the full 2023 CBA indexed
+(701 documents, 2,264 chunks), local `bge-small-en-v1.5` embeddings, no LLM calls:
+
+| Metric | Score | Command |
+|---|---|---|
+| Context recall | 1.000 | `nba-scout ingest && nba-scout eval --retrieval-only` |
+| Reciprocal rank | 0.942 | same |
+| Unit + integration tests | 52 passed | `pytest -q` |
+| Lint | clean | `ruff check .` |
+
+The LLM-judged metrics (route accuracy, faithfulness, correctness) and the
+before/after story of the fixes they drove are in
+[`docs/evaluation.md`](docs/evaluation.md).
+
 ## Design
 
 | Concern | Choice | Why |
