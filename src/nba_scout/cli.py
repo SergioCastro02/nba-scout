@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import sys
 from pathlib import Path
 
 from . import __version__
@@ -72,7 +73,16 @@ def _cmd_chat(args: argparse.Namespace) -> None:
             print(f"  - {s}")
 
 
+def _force_utf8_output() -> None:
+    """Make printing player names (e.g. Dončić) safe when stdout is a Windows cp1252 pipe."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def main() -> None:
+    _force_utf8_output()
     parser = argparse.ArgumentParser(prog="nba-scout", description=f"nba-scout {__version__}")
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("-v", "--verbose", action="store_true")

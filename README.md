@@ -19,7 +19,10 @@ flowchart TD
 ```
 
 The router can pick one specialist or both; when both run they run in parallel.
-A real run (Gemini free tier):
+
+![nba-scout chat demo](docs/demo.gif)
+
+Three real `nba-scout chat` runs on the Gemini free tier, 16-21 s each end to end (the answers are the captured output, see [`docs/demo_session.txt`](docs/demo_session.txt); only the typing and pauses in the GIF are replayed by [`scripts/render_demo.py`](scripts/render_demo.py)). One of them, in text:
 
 ```text
 $ nba-scout chat "Is a flagrant 2 an automatic ejection, and who led the NBA in points per game in 2023-24?"
