@@ -1,0 +1,34 @@
+$ nba-scout chat "Is a flagrant 2 an automatic ejection, and who led the NBA in points per game in 2023-24?"
+route: rules, stats
+
+Yes, a flagrant 2 foul results in an automatic ejection [1]. 
+
+Regarding the 2023-24 NBA points per game leaders, Joel Embiid had the highest average at 34.7 points per game, but he only played 39 games. Because players must appear in a minimum of 58 games to qualify for the official scoring title, Luka Dončić won the scoring title by averaging 33.9 points per game in 70 games.
+
+knowledge-base sources:
+  - NBA Rules (summary) / Flagrant fouls
+  - NBA Rules (summary) / Personal fouls and foul-out
+  - NBA Rules (summary) / Shot clock
+  - NBA Rules (summary) / Technical fouls
+  - NBA Rules (summary) / Three-second violation
+
+$ nba-scout chat "What restrictions does a team face above the first apron?"
+route: rules
+
+Based on the provided context, a team over the first apron faces the following restrictions:
+
+* Loses access to the bi-annual exception and the full mid-level exception [4].
+* Cannot take back more salary than it sends out in a trade [4].
+* Will have the $250,000 allowance referenced in Sections 6(j)(1)(i)-(v) reduced to $0 if its post-assignment Apron Team Salary would exceed the First Apron Level [5].
+
+knowledge-base sources:
+  - 2023 NBA Collective Bargaining Agreement / p.214
+  - 2023 NBA Collective Bargaining Agreement / p.216
+  - 2023 NBA Collective Bargaining Agreement / p.217
+  - 2023 NBA Collective Bargaining Agreement / p.266
+  - NBA CBA (summary) / First and second aprons
+
+$ nba-scout chat "Who led the NBA in assists per game in 2023-24?"
+route: stats
+
+Tyrese Haliburton led the NBA in assists per game in the 2023-24 season with an average of 10.9 assists per game over 69 games.
