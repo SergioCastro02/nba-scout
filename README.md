@@ -55,7 +55,7 @@ Measured on the golden set (13 cases) with the full 2023 CBA indexed
 |---|---|---|
 | Context recall | 1.000 | `nba-scout ingest && nba-scout eval --retrieval-only` |
 | Reciprocal rank | 0.942 | same |
-| Unit + integration tests | 52 passed | `pytest -q` |
+| Unit + integration tests | 53 passed | `pytest -q` |
 | Lint | clean | `ruff check .` |
 
 The LLM-judged metrics (route accuracy, faithfulness, correctness) and the
