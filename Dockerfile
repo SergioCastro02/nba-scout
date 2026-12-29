@@ -11,7 +11,7 @@ WORKDIR /app
 # --- dependencies (cached layer) --- #
 COPY pyproject.toml README.md ./
 COPY src ./src
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir ".[otel]"
 
 # --- pre-download the local embedding model so the image runs offline --- #
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5')" \

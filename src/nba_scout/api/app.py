@@ -24,6 +24,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from .. import __version__
 from ..config import get_settings
+from ..telemetry import setup_telemetry
 from .schemas import AskRequest, AskResponse, HealthResponse, Source
 
 log = logging.getLogger("nba_scout.api")
@@ -49,6 +50,7 @@ def create_app() -> FastAPI:
         summary="Multi-agent NBA assistant: rulebook/CBA knowledge base + live stats.",
         lifespan=_lifespan,
     )
+    setup_telemetry(app)  # no-op unless an OTLP endpoint / console tracing is configured
 
     @app.middleware("http")
     async def add_request_context(request: Request, call_next):
@@ -95,9 +97,12 @@ def create_app() -> FastAPI:
     async def readyz():
         """Readiness: the knowledge base is reachable and populated."""
         try:
+            from ..retrieval import check_embedding_compat
             from ..vectorstore import get_vector_store
 
-            count = get_vector_store().count()
+            store = get_vector_store()
+            count = store.count()
+            check_embedding_compat(store)
         except Exception as e:  # noqa: BLE001
             return JSONResponse(status_code=503, content={"ready": False, "detail": str(e)})
         if count <= 0:

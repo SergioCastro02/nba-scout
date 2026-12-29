@@ -111,15 +111,14 @@ def _full(case: EvalCase, judge_llm) -> CaseResult:
         # Faithfulness-vs-KB only makes sense for a pure knowledge-base answer;
         # a stats answer is grounded in tool output, not the retrieved context.
         if retrieved and state.get("route") == ["rules"]:
-            result.faithfulness = round(
-                _retry(
-                    lambda: faithfulness(judge_llm, answer, format_context(retrieved)).score
-                ),
-                3,
-            )
-        result.correctness = round(
-            _retry(lambda: answer_correctness(judge_llm, answer, case.expected_points).score), 3
-        )
+            judged = _retry(lambda: faithfulness(judge_llm, answer, format_context(retrieved)))
+            result.faithfulness = None if judged.score is None else round(judged.score, 3)
+            if judged.score is None:
+                result.notes += "faithfulness judge unparseable; "
+        judged = _retry(lambda: answer_correctness(judge_llm, answer, case.expected_points))
+        result.correctness = None if judged.score is None else round(judged.score, 3)
+        if judged.score is None:
+            result.notes += "correctness judge unparseable; "
     return result
 
 

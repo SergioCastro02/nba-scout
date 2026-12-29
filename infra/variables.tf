@@ -75,3 +75,15 @@ variable "log_retention_days" {
   type    = number
   default = 14
 }
+
+variable "github_repo" {
+  description = "GitHub repo (owner/name) allowed to assume the deploy role via OIDC"
+  type        = string
+  default     = "SergioCastro02/nba-scout"
+}
+
+variable "create_github_oidc_provider" {
+  description = "An AWS account can hold the GitHub OIDC provider only once. Set false if it already exists (for example the nba-mcp-server stack created it)."
+  type        = bool
+  default     = true
+}

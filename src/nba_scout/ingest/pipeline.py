@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..config import get_settings
-from ..embeddings import get_embedder
+from ..embeddings import embedding_model_id, get_embedder
 from ..models import Chunk
 from ..vectorstore import get_vector_store
 from .chunk import split_text
@@ -68,5 +68,7 @@ def ingest(
         store.add(batch, vectors)
         stored += len(batch)
         log.info("embedded + stored %d/%d", stored, len(chunks))
+
+    store.set_meta({"embedding_model": embedding_model_id()})
 
     return IngestReport(documents=len(docs), chunks=len(chunks), stored=store.count())

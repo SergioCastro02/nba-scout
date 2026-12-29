@@ -50,15 +50,81 @@ delay the provider reports (`retryDelay`), capped at 60s.
 
 ## Sample run
 
-[`eval_sample_run.md`](eval_sample_run.md) is a committed `--judge` baseline. What
-it currently surfaces:
+[`eval_sample_run.md`](eval_sample_run.md) is the committed `--judge` run. How it got
+there:
 
-- **`rules-play-in`** — the router misclassifies "which seeds play in the play-in
-  tournament?" and retrieval misses the *Play-In Tournament* section. A real
-  routing + recall gap.
-- **`stats-scoring-leader-2023-24`** — the answer names one scoring leader but
-  doesn't distinguish "highest average" (Embiid) from "won the title" (Doncic).
-- Faithfulness is 1.0 across the pure-rules answers — the RAG grounding holds.
+1. The first baseline (context recall 0.85, route accuracy 0.92, correctness 0.96)
+   exposed two real problems:
+   - `rules-play-in`: the router sent "which seeds play in the play-in tournament?"
+     to `stats` (the word "seeds"), so the knowledge base was never queried.
+   - `stats-scoring-leader-2023-24`: the answer named one scoring leader without
+     separating the highest average (Embiid, 39 games) from the official title
+     (Doncic).
+2. Fixes: the router prompt now decides by what is asked rather than keywords, with
+   examples; `stat_leaders` returns games played and the stats prompt asks for the
+   average-vs-title distinction.
+3. A later run showed `faithfulness = 0.00` on one case. Re-running that case gave 1.0:
+   the judge had returned an unparseable reply, which the code recorded as a real 0.
+   The judge now retries once and, if it still fails, leaves the case unscored and
+   says so.
+4. Current run: every metric 1.0.
 
-That is the point of the harness: it turns "seems fine" into a number that moves
-when something regresses.
+**Read that last number with care.** The golden set is 13 cases written by the same
+person who wrote the 25-chunk corpus, and the router fix was made after seeing the
+failing case, so this is no longer an independent test of it. A perfect score on a
+saturated set says the regressions are covered, not that the system is perfect.
+The next step is a harder corpus (the full CBA PDF) and more cases written blind.
+
+## Against the full CBA
+
+The same golden set, re-run after indexing the full 2023 CBA PDF alongside the
+summaries (2264 chunks instead of 25): [`eval_full_corpus.md`](eval_full_corpus.md).
+
+| | summaries only | + full CBA |
+|---|---|---|
+| context recall | 1.00 | 1.00 |
+| reciprocal rank | 1.00 | 0.94 |
+| faithfulness | 1.00 | 1.00 |
+| correctness | 1.00 | 1.00 |
+
+The one change is `cba-second-apron` (RR 0.25): three pages of the real CBA about
+second-apron restrictions now outrank the summary section, with near-identical
+similarity (0.818 vs 0.813). Those pages answer the question as well as the summary
+does, so this is a limit of the metric, which only credits the section name written
+into the golden case, not a retrieval failure. A better metric would accept any
+retrieved passage containing the required facts.
+
+What the run does show: with 90x more text and legal wording, the router still picks
+the right specialists and the answers stay grounded. It does not show anything about
+the rulebook, which is not indexed (no stable PDF URL; see the README).
+
+## Portuguese queries and the embedding model
+
+The default embedder (`bge-small-en`) is English-only. `nba-scout eval --dataset pt`
+runs Portuguese versions of the retrieval cases (same required KB sections), so the
+embedding models can be compared directly. Summaries-only corpus, retrieval only:
+
+| embedding model | EN recall / RR | PT recall / RR |
+|---|---|---|
+| `BAAI/bge-small-en-v1.5` (default) | 1.00 / 1.00 | 0.80 / 0.53 |
+| `paraphrase-multilingual-MiniLM-L12-v2` | 1.00 / 0.94 | 1.00 / 0.93 |
+
+The multilingual model fixes Portuguese (recall 0.80 to 1.00, RR 0.53 to 0.93) for a
+small English cost (RR 1.00 to 0.94). It is not the default because the demo and
+golden set are English. To use it:
+
+```bash
+export NBA_SCOUT_FASTEMBED_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+nba-scout ingest        # required: the vector space differs even though both are 384-d
+```
+
+Caveats: 10 cases, a 25-chunk corpus, and one run each; the PT questions were
+translated by hand. The comparison was not repeated on the full CBA.
+
+### A guard against a silent failure
+
+Both models are 384-dimensional, so switching the model without re-indexing raises no
+error and returns meaningless passages. The knowledge base now records the embedding
+model that built it, and retrieval raises `EmbeddingMismatchError` (and `/readyz`
+returns 503) if the active model differs. A KB built before this check existed has no
+recorded model and is let through.
