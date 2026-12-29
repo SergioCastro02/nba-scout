@@ -1,28 +1,31 @@
 # nba-scout
 
+> 🇺🇸 [Read in English](README.en.md) · Esta é a versão em português.
+
 [![CI](https://github.com/SergioCastro02/nba-scout/actions/workflows/ci.yml/badge.svg)](https://github.com/SergioCastro02/nba-scout/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-A multi-agent NBA assistant. It answers questions by combining a **RAG knowledge
-base** over the NBA rulebook and Collective Bargaining Agreement with **live
-statistics tools**, orchestrated as a **LangGraph** agent graph.
+Um assistente de NBA com vários agentes. Ele responde perguntas juntando uma
+**base de conhecimento com RAG** (busca nos documentos) sobre o livro de regras da
+NBA e o Acordo Coletivo de Trabalho (CBA) com **ferramentas de estatísticas ao
+vivo**, tudo orquestrado como um grafo de agentes em **LangGraph**.
 
 ```mermaid
 flowchart TD
-    Q["question"] --> R{"router<br/>(LLM, structured output)"}
-    R -->|rules| A["rules agent<br/>RAG over rulebook + CBA<br/>(pgvector or in-memory)"]
-    R -->|stats| B["stats agent<br/>ReAct over stats tools<br/>(nba-mcp-server or nba_api)"]
-    A --> S["synthesis<br/>keeps the [n] citations"]
+    Q["pergunta"] --> R{"roteador<br/>(LLM, saída estruturada)"}
+    R -->|regras| A["agente de regras<br/>RAG sobre regras + CBA<br/>(pgvector ou em memória)"]
+    R -->|estatísticas| B["agente de estatísticas<br/>ReAct sobre ferramentas de stats<br/>(nba-mcp-server ou nba_api)"]
+    A --> S["síntese<br/>mantém as citações [n]"]
     B --> S
-    S --> O["grounded answer + sources"]
+    S --> O["resposta fundamentada + fontes"]
 ```
 
-The router can pick one specialist or both; when both run they run in parallel.
+O roteador pode escolher um especialista ou os dois; quando os dois rodam, rodam em paralelo.
 
-![nba-scout chat demo](docs/demo.gif)
+![demo do chat do nba-scout](docs/demo.gif)
 
-Three real `nba-scout chat` runs on the Gemini free tier, 16-21 s each end to end (the answers are the captured output, see [`docs/demo_session.txt`](docs/demo_session.txt); only the typing and pauses in the GIF are replayed by [`scripts/render_demo.py`](scripts/render_demo.py)). One of them, in text:
+Três execuções reais de `nba-scout chat` no plano gratuito do Gemini, de 16 a 21 s cada, de ponta a ponta. As respostas são a saída capturada (veja [`docs/demo_session.txt`](docs/demo_session.txt)); só a digitação e as pausas do GIF são reproduzidas pelo [`scripts/render_demo.py`](scripts/render_demo.py). Perguntas e respostas da demo estão em inglês. Uma delas, em texto:
 
 ```text
 $ nba-scout chat "Is a flagrant 2 an automatic ejection, and who led the NBA in points per game in 2023-24?"
@@ -41,83 +44,83 @@ knowledge-base sources:
   ...
 ```
 
-> **Status:** RAG + LangGraph agents + FastAPI (streaming) + evaluation harness +
-> OpenTelemetry + Docker/Terraform for AWS are in place and tested. The AWS stack is
-> validated but has not been applied; there is no public demo yet. See the
-> [Roadmap](#roadmap).
+> **Status:** RAG + agentes LangGraph + FastAPI (com streaming) + avaliação +
+> OpenTelemetry + Docker/Terraform para AWS estão prontos e testados. A stack da AWS
+> foi validada, mas nunca foi aplicada; ainda não há demo pública. Veja o
+> [Roteiro](#roteiro).
 
-## Results
+## Resultados
 
-Measured on the golden set (13 cases) with the full 2023 CBA indexed
-(701 documents, 2,264 chunks), local `bge-small-en-v1.5` embeddings, no LLM calls:
+Medidos no conjunto de referência (13 casos) com o CBA de 2023 completo indexado
+(701 documentos, 2.264 trechos), embeddings locais `bge-small-en-v1.5`, sem chamadas a LLM:
 
-| Metric | Score | Command |
+| Métrica | Valor | Comando |
 |---|---|---|
-| Context recall | 1.000 | `nba-scout ingest && nba-scout eval --retrieval-only` |
-| Reciprocal rank | 0.942 | same |
-| Unit + integration tests | 53 passed | `pytest -q` |
-| Lint | clean | `ruff check .` |
+| Recall de contexto (o trecho certo veio na busca) | 1,000 | `nba-scout ingest && nba-scout eval --retrieval-only` |
+| Rank recíproco (em que posição o trecho certo apareceu) | 0,942 | o mesmo |
+| Testes unitários e de integração | 53 passaram | `pytest -q` |
+| Lint | limpo | `ruff check .` |
 
-The LLM-judged metrics (route accuracy, faithfulness, correctness) and the
-before/after story of the fixes they drove are in
+As métricas avaliadas por um LLM juiz (acerto da rota, fidelidade às fontes,
+correção) e a história do antes e depois das correções que elas motivaram estão em
 [`docs/evaluation.md`](docs/evaluation.md).
 
-## Design
+## Decisões de projeto
 
-| Concern | Choice | Why |
+| Tema | Escolha | Por quê |
 |---|---|---|
-| Orchestration | LangGraph | explicit state machine with a conditional fan-out; each node is traceable |
-| LLM | Bedrock / Anthropic / Google, config-selected | one interface (`llm.get_chat_model`); deploy on Bedrock, dev on Anthropic or a free Gemini key |
-| Embeddings | fastembed (local ONNX) **or** Bedrock Titan | works offline out of the box; Titan for AWS |
-| Vector store | pgvector **or** in-memory, config-selected | `VectorStore` Protocol — prod path is Postgres, tests/quickstart use numpy |
-| Stats | [`nba-mcp-server`](https://github.com/SergioCastro02/nba-mcp-server) over MCP, or `nba_api` direct | the MCP server is a separate project; falls back to local tools if unreachable |
+| Orquestração | LangGraph | máquina de estados explícita, com bifurcação condicional; cada nó é rastreável |
+| LLM | Bedrock / Anthropic / Google, escolhido por configuração | uma só interface (`llm.get_chat_model`); em produção Bedrock, em desenvolvimento Anthropic ou uma chave gratuita do Gemini |
+| Embeddings | fastembed (ONNX local) **ou** Bedrock Titan | funciona offline de cara; Titan para a AWS |
+| Banco vetorial | pgvector **ou** em memória, escolhido por configuração | protocolo `VectorStore`: o caminho de produção é Postgres, testes e início rápido usam numpy |
+| Estatísticas | [`nba-mcp-server`](https://github.com/SergioCastro02/nba-mcp-server) via MCP, ou `nba_api` direto | o servidor MCP é outro projeto; se não responder, cai nas ferramentas locais |
 
-Provider and store are chosen by env vars (`NBA_SCOUT_*`), never by code changes —
-the same container image runs locally and in AWS.
+Provedor e banco vetorial são escolhidos por variáveis de ambiente (`NBA_SCOUT_*`),
+nunca por mudança de código: a mesma imagem de contêiner roda localmente e na AWS.
 
-## Quickstart (no Docker, no API keys)
+## Início rápido (sem Docker e sem chave de API)
 
 ```bash
 python -m venv .venv && . .venv/Scripts/activate
 pip install -e ".[dev]"
 
-nba-scout ingest -v                       # builds the in-memory KB from bundled summaries
+nba-scout ingest -v                       # monta a base em memória a partir dos resumos incluídos
 nba-scout ask "how many fouls before a player fouls out?"
 ```
 
-`ask` returns the raw retrieved passages. For a full answer through the agent
-graph, set an LLM key and use `chat`:
+O `ask` devolve os trechos recuperados, sem montar uma resposta. Para uma resposta
+completa pelo grafo de agentes, configure uma chave de LLM e use o `chat`:
 
 ```bash
-# Google AI Studio gives a free API key with no credit card: https://aistudio.google.com/apikey
+# O Google AI Studio dá uma chave gratuita, sem cartão de crédito: https://aistudio.google.com/apikey
 export NBA_SCOUT_LLM_PROVIDER=google
 export NBA_SCOUT_GOOGLE_API_KEY=AIza...
 
 nba-scout chat "is a flagrant 2 an automatic ejection, and who led the league in points in 2023-24?"
 ```
 
-(Or `NBA_SCOUT_LLM_PROVIDER=anthropic` / `bedrock` with the matching credentials.)
+(Ou use `NBA_SCOUT_LLM_PROVIDER=anthropic` / `bedrock` com as credenciais correspondentes.)
 
-The router sends the rules half to the RAG agent and the stats half to a ReAct
-agent over the live-stats tools; the synthesis node merges them, keeping the
-knowledge-base citations.
+O roteador manda a parte de regras para o agente RAG e a parte de estatísticas para
+um agente ReAct sobre as ferramentas de estatísticas ao vivo; o nó de síntese junta
+as duas, mantendo as citações da base de conhecimento.
 
-> One question makes ~3–5 LLM calls (router + each specialist + synthesis). On
-> Gemini's free tier use a `*-flash-lite` model — the full `flash` models have a
-> low daily request quota.
+> Cada pergunta faz de 3 a 5 chamadas ao LLM (roteador + cada especialista + síntese).
+> No plano gratuito do Gemini, use um modelo `*-flash-lite`: os modelos `flash`
+> completos têm uma cota diária de requisições baixa.
 
-## HTTP API
+## API HTTP
 
 ```bash
-nba-scout serve                 # http://127.0.0.1:8000  (docs at /docs)
+nba-scout serve                 # http://127.0.0.1:8000  (documentação em /docs)
 ```
 
-| Endpoint | Purpose |
+| Endpoint | Para quê |
 |---|---|
-| `GET /healthz` | liveness + effective config (providers, store, KB size) |
+| `GET /healthz` | está vivo + configuração efetiva (provedores, banco, tamanho da base) |
 | `POST /ask` | `{question}` → `{answer, route, sources}` |
-| `POST /ask/stream` | Server-Sent Events: one `step` event per graph node, then a final `answer` event |
-| `GET /docs` | OpenAPI UI |
+| `POST /ask/stream` | Server-Sent Events: um evento `step` por nó do grafo e, no fim, um evento `answer` |
+| `GET /docs` | interface OpenAPI |
 
 ```bash
 curl -N -X POST localhost:8000/ask/stream \
@@ -142,22 +145,22 @@ event: answer
 data: {"question": "...", "route": ["rules","stats"], "answer": "...", "sources": [...]}
 ```
 
-Every response carries an `x-request-id` header and each request is logged as one
-JSON line with method, path, status and latency.
+Toda resposta traz um cabeçalho `x-request-id`, e cada requisição vira uma linha de
+log em JSON com método, caminho, status e latência.
 
-### Tracing
+### Rastreamento
 
-**LangSmith** (LLM-level traces: prompts, tokens, latency per call). Set these and
-every graph run is captured:
+**LangSmith** (rastros no nível do LLM: prompts, tokens, latência por chamada).
+Defina estas variáveis e toda execução do grafo é registrada:
 
 ```bash
 export LANGSMITH_TRACING=true
 export LANGSMITH_API_KEY=lsv2_...
 ```
 
-**OpenTelemetry** (service-level traces, vendor-neutral). Install the extra and point
-it at any OTLP/HTTP collector (Jaeger, Grafana Tempo, Datadog, AWS X-Ray via the
-ADOT collector...):
+**OpenTelemetry** (rastros no nível do serviço, sem amarrar a um fornecedor). Instale
+o extra e aponte para qualquer coletor OTLP/HTTP (Jaeger, Grafana Tempo, Datadog,
+AWS X-Ray via coletor ADOT...):
 
 ```bash
 pip install -e ".[otel]"
@@ -165,29 +168,29 @@ export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 nba-scout serve
 ```
 
-Each request becomes a trace: the FastAPI span with one child span per graph node
-(`node.router`, `node.rules`, `node.stats`, `node.synthesis`), carrying the routing
-decision, retrieved-chunk count and answer length. For a quick look without a
-collector, use `NBA_SCOUT_OTEL_CONSOLE=true`. With the extra missing or tracing off,
-the code paths are no-ops.
+Cada requisição vira um rastro: o span do FastAPI com um span filho por nó do grafo
+(`node.router`, `node.rules`, `node.stats`, `node.synthesis`), carregando a decisão
+de roteamento, a quantidade de trechos recuperados e o tamanho da resposta. Para uma
+olhada rápida sem coletor, use `NBA_SCOUT_OTEL_CONSOLE=true`. Sem o extra instalado
+ou com o rastreamento desligado, esses trechos de código não fazem nada.
 
 ```bash
-# local viewer
+# visualizador local
 docker run --rm -p 16686:16686 -p 4318:4318 jaegertracing/all-in-one
-# then open http://localhost:16686
+# depois abra http://localhost:16686
 ```
 
-## With Postgres + pgvector (Docker)
+## Com Postgres + pgvector (Docker)
 
-The full stack — Postgres, a one-shot ingest, and the API:
+A stack completa: Postgres, uma ingestão única e a API:
 
 ```bash
-export NBA_SCOUT_GOOGLE_API_KEY=AIza...       # or NBA_SCOUT_ANTHROPIC_API_KEY
+export NBA_SCOUT_GOOGLE_API_KEY=AIza...       # ou NBA_SCOUT_ANTHROPIC_API_KEY
 docker compose up --build
-# API on http://localhost:8000 once the ingest job finishes
+# a API sobe em http://localhost:8000 quando a ingestão terminar
 ```
 
-Or just the database, with the app running on the host:
+Ou só o banco, com a aplicação rodando na sua máquina:
 
 ```bash
 docker compose up -d db
@@ -195,71 +198,72 @@ export NBA_SCOUT_VECTOR_STORE=pgvector
 nba-scout ingest -v && nba-scout serve
 ```
 
-## Real documents
+## Documentos reais
 
-The bundled corpus is short original summaries so the project runs immediately.
-To also index the full 2023 CBA (about 2,260 chunks):
+O material incluído são resumos curtos e originais, para o projeto rodar na hora.
+Para indexar também o CBA de 2023 completo (cerca de 2.260 trechos):
 
 ```bash
-python scripts/download_corpus.py        # downloads the CBA PDF into data/
-nba-scout ingest --data-dir data -v      # ~10 minutes on CPU with the local embedder
+python scripts/download_corpus.py        # baixa o PDF do CBA para data/
+nba-scout ingest --data-dir data -v      # ~10 minutos em CPU com o embedder local
 ```
 
-The NBA rulebook has no stable PDF URL: download it manually from
-https://official.nba.com/rulebook/, save it as `data/NBA Official Rulebook.pdf`, and
-ingest again. `data/` is gitignored; the documents are not redistributed.
-Results with the full CBA indexed are in [`docs/evaluation.md`](docs/evaluation.md).
+O livro de regras da NBA não tem uma URL estável de PDF: baixe manualmente em
+https://official.nba.com/rulebook/, salve como `data/NBA Official Rulebook.pdf` e
+rode a ingestão de novo. A pasta `data/` está no `.gitignore`; os documentos não são
+redistribuídos. Os resultados com o CBA completo indexado estão em
+[`docs/evaluation.md`](docs/evaluation.md).
 
-## Configuration
+## Configuração
 
-See [`.env.example`](.env.example). Key vars:
+Veja o [`.env.example`](.env.example). Variáveis principais:
 
-| Var | Default | Notes |
+| Variável | Padrão | Observações |
 |---|---|---|
-| `NBA_SCOUT_LLM_PROVIDER` | `anthropic` | or `bedrock`, or `google` (free tier) |
-| `NBA_SCOUT_EMBEDDING_PROVIDER` | `fastembed` | or `bedrock` (set `EMBEDDING_DIM=1024`) |
-| `NBA_SCOUT_FASTEMBED_MODEL` | `BAAI/bge-small-en-v1.5` | use `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` for Portuguese; re-run `ingest` after changing |
-| `NBA_SCOUT_VECTOR_STORE` | `memory` | or `pgvector` |
-| `NBA_SCOUT_MCP_SERVER_URL` | _unset_ | e.g. `http://localhost:8000/mcp` — the stats agent uses [nba-mcp-server](https://github.com/SergioCastro02/nba-mcp-server)'s tools; unreachable → falls back to local `nba_api` |
+| `NBA_SCOUT_LLM_PROVIDER` | `anthropic` | ou `bedrock`, ou `google` (plano gratuito) |
+| `NBA_SCOUT_EMBEDDING_PROVIDER` | `fastembed` | ou `bedrock` (defina `EMBEDDING_DIM=1024`) |
+| `NBA_SCOUT_FASTEMBED_MODEL` | `BAAI/bge-small-en-v1.5` | use `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` para português; rode a `ingest` de novo depois de trocar |
+| `NBA_SCOUT_VECTOR_STORE` | `memory` | ou `pgvector` |
+| `NBA_SCOUT_MCP_SERVER_URL` | _não definida_ | por exemplo `http://localhost:8000/mcp`: o agente de estatísticas usa as ferramentas do [nba-mcp-server](https://github.com/SergioCastro02/nba-mcp-server); se não responder, cai no `nba_api` local |
 
-## Evaluation
+## Avaliação
 
 ```bash
-nba-scout eval --retrieval-only     # deterministic retrieval metrics, no API cost
-nba-scout eval --judge              # + faithfulness / correctness via an LLM judge
+nba-scout eval --retrieval-only     # métricas de busca determinísticas, sem custo de API
+nba-scout eval --judge              # + fidelidade e correção por um LLM juiz
 ```
 
-Scores a golden set on context recall, reciprocal rank, route accuracy,
-faithfulness and answer correctness. See [`docs/evaluation.md`](docs/evaluation.md).
+Pontua um conjunto de referência em recall de contexto, rank recíproco, acerto da
+rota, fidelidade e correção da resposta. Veja [`docs/evaluation.md`](docs/evaluation.md).
 
-## Deploy to AWS
+## Deploy na AWS
 
-Terraform stack in [`infra/`](infra/README.md): ECS Fargate service + RDS Postgres
-(pgvector) + ALB + CloudWatch. LLM and embeddings on Bedrock via the task IAM role
-(no stored keys); database URL in Secrets Manager; a separate ECS task for
-ingestion. `terraform validate` and `docker build` run in CI.
+Stack em Terraform em [`infra/`](infra/README.md): serviço ECS Fargate + RDS Postgres
+(pgvector) + ALB + CloudWatch. LLM e embeddings no Bedrock pelo papel IAM da tarefa
+(sem chaves guardadas); URL do banco no Secrets Manager; uma tarefa ECS separada para
+a ingestão. `terraform validate` e `docker build` rodam no CI.
 
-## Development
+## Desenvolvimento
 
 ```bash
 ruff check .
 pytest
 ```
 
-## Roadmap
+## Roteiro
 
-- [x] Config-driven providers (LLM / embeddings / vector store)
-- [x] Ingestion pipeline (bundled summaries + PDF loader) and retrieval
-- [x] LangGraph agent graph: router → rules / stats → synthesis
-- [x] FastAPI service: `/ask`, SSE `/ask/stream`, `/healthz`, `/readyz`, request logging
-- [x] LangSmith tracing (env-driven)
-- [x] Evaluation harness: retrieval + route + faithfulness + correctness
-- [x] Docker image + Terraform (ECS Fargate, RDS Postgres, Bedrock)
-- [x] Stats agent talks to `nba-mcp-server` over MCP when `NBA_SCOUT_MCP_SERVER_URL` is set (falls back to local `nba_api` tools if unreachable)
-- [x] OpenTelemetry traces (OTLP export; metrics still to do)
-- [x] Multilingual embeddings: measured and documented (opt-in via `NBA_SCOUT_FASTEMBED_MODEL`, see [`docs/evaluation.md`](docs/evaluation.md)); the KB now rejects a mismatched embedding model
-- [x] Continuous deploy workflow (GitHub OIDC → ECR → ECS, manual trigger; needs an `apply` first)
+- [x] Provedores guiados por configuração (LLM / embeddings / banco vetorial)
+- [x] Pipeline de ingestão (resumos incluídos + leitor de PDF) e busca
+- [x] Grafo de agentes em LangGraph: roteador → regras / estatísticas → síntese
+- [x] Serviço FastAPI: `/ask`, SSE `/ask/stream`, `/healthz`, `/readyz`, log de requisições
+- [x] Rastreamento com LangSmith (por variáveis de ambiente)
+- [x] Harness de avaliação: busca + rota + fidelidade + correção
+- [x] Imagem Docker + Terraform (ECS Fargate, RDS Postgres, Bedrock)
+- [x] O agente de estatísticas fala com o `nba-mcp-server` via MCP quando `NBA_SCOUT_MCP_SERVER_URL` está definida (cai nas ferramentas locais do `nba_api` se não responder)
+- [x] Rastros com OpenTelemetry (exportação OTLP; métricas ainda por fazer)
+- [x] Embeddings multilíngues: medidos e documentados (opcionais via `NBA_SCOUT_FASTEMBED_MODEL`, veja [`docs/evaluation.md`](docs/evaluation.md)); a base agora recusa um modelo de embedding diferente do usado na ingestão
+- [x] Workflow de deploy contínuo (GitHub OIDC → ECR → ECS, disparo manual; precisa de um `apply` antes)
 
-## License
+## Licença
 
 MIT
