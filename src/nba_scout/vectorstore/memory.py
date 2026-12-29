@@ -33,6 +33,7 @@ class InMemoryVectorStore:
         self._path: Path | None = _default_path() if path is _SENTINEL else path  # type: ignore[assignment]
         self._chunks: list[Chunk] = []
         self._matrix: np.ndarray | None = None  # (n, dim), L2-normalized
+        self._meta: dict[str, str] = {}
         self._load()
 
     def ensure_schema(self) -> None:
@@ -41,6 +42,7 @@ class InMemoryVectorStore:
     def clear(self) -> None:
         self._chunks = []
         self._matrix = None
+        self._meta = {}
         self._save()
 
     def add(self, chunks: list[Chunk], vectors: list[list[float]]) -> None:
@@ -62,6 +64,13 @@ class InMemoryVectorStore:
     def count(self) -> int:
         return len(self._chunks)
 
+    def get_meta(self) -> dict[str, str]:
+        return dict(self._meta)
+
+    def set_meta(self, meta: dict[str, str]) -> None:
+        self._meta = dict(meta)
+        self._save()
+
     # --- persistence ---------------------------------------------------- #
     def _load(self) -> None:
         if not self._path or not self._path.exists():
@@ -69,6 +78,8 @@ class InMemoryVectorStore:
         with np.load(self._path, allow_pickle=False) as data:
             self._matrix = data["matrix"] if data["matrix"].size else None
             meta = json.loads(str(data["meta"]))
+            if "info" in data.files:
+                self._meta = json.loads(str(data["info"]))
         self._chunks = [Chunk(**c) for c in meta]
 
     def _save(self) -> None:
@@ -77,7 +88,9 @@ class InMemoryVectorStore:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         matrix = self._matrix if self._matrix is not None else np.empty((0, 0), dtype=np.float32)
         meta = json.dumps([c.model_dump() for c in self._chunks])
-        np.savez(self._path, matrix=matrix, meta=np.array(meta))
+        np.savez(
+            self._path, matrix=matrix, meta=np.array(meta), info=np.array(json.dumps(self._meta))
+        )
 
 
 def _normalize(m: np.ndarray) -> np.ndarray:

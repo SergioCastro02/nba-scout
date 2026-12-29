@@ -40,6 +40,10 @@ class PgVectorStore:
                 """
             )
             conn.execute(
+                f"CREATE TABLE IF NOT EXISTS {_TABLE}_meta "
+                "(key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+            )
+            conn.execute(
                 f"CREATE INDEX IF NOT EXISTS {_TABLE}_embedding_idx "
                 f"ON {_TABLE} USING hnsw (embedding vector_cosine_ops)"
             )
@@ -47,13 +51,13 @@ class PgVectorStore:
     def clear(self) -> None:
         with self._connect() as conn:
             conn.execute(f"TRUNCATE {_TABLE}")
+            conn.execute(f"TRUNCATE {_TABLE}_meta")
 
     def add(self, chunks: list[Chunk], vectors: list[list[float]]) -> None:
         if not chunks:
             return
         rows = [
-            (c.id, c.source, c.section, c.text, vec)
-            for c, vec in zip(chunks, vectors, strict=True)
+            (c.id, c.source, c.section, c.text, vec) for c, vec in zip(chunks, vectors, strict=True)
         ]
         with self._connect() as conn, conn.cursor() as cur:
             cur.executemany(
@@ -83,6 +87,22 @@ class PgVectorStore:
             )
             for r in result
         ]
+
+    def get_meta(self) -> dict[str, str]:
+        with self._connect() as conn:
+            try:
+                rows = conn.execute(f"SELECT key, value FROM {_TABLE}_meta").fetchall()
+            except psycopg.errors.UndefinedTable:
+                return {}
+        return {k: v for k, v in rows}
+
+    def set_meta(self, meta: dict[str, str]) -> None:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.executemany(
+                f"INSERT INTO {_TABLE}_meta (key, value) VALUES (%s, %s) "
+                "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+                list(meta.items()),
+            )
 
     def count(self) -> int:
         with self._connect() as conn:

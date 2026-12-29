@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import sys
 from pathlib import Path
 
 from . import __version__
@@ -28,9 +29,10 @@ def _cmd_ask(args: argparse.Namespace) -> None:
 
 
 def _cmd_eval(args: argparse.Namespace) -> None:
-    from .eval import DATASET, render_markdown, run_eval
+    from .eval import DATASET, DATASET_PT, render_markdown, run_eval
 
-    cases = DATASET[: args.limit] if args.limit else DATASET
+    dataset = DATASET_PT if args.dataset == "pt" else DATASET
+    cases = dataset[: args.limit] if args.limit else dataset
     judge = None
     if args.judge and not args.retrieval_only:
         from .llm import get_chat_model
@@ -58,7 +60,9 @@ def _cmd_serve(args: argparse.Namespace) -> None:
 
 def _cmd_chat(args: argparse.Namespace) -> None:
     from .agents import answer_question
+    from .telemetry import setup_telemetry
 
+    setup_telemetry()
     state = answer_question(args.question)
     print(f"route: {', '.join(state.get('route', []))}\n")
     print(state["answer"])
@@ -69,7 +73,16 @@ def _cmd_chat(args: argparse.Namespace) -> None:
             print(f"  - {s}")
 
 
+def _force_utf8_output() -> None:
+    """Make printing player names (e.g. Dončić) safe when stdout is a Windows cp1252 pipe."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
+
 def main() -> None:
+    _force_utf8_output()
     parser = argparse.ArgumentParser(prog="nba-scout", description=f"nba-scout {__version__}")
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("-v", "--verbose", action="store_true")
@@ -107,6 +120,9 @@ def main() -> None:
     )
     p_eval.add_argument("--limit", type=int, default=0, help="run only the first N cases")
     p_eval.add_argument(
+        "--dataset", choices=["en", "pt"], default="en", help="golden set language (default en)"
+    )
+    p_eval.add_argument(
         "--pace",
         type=float,
         default=0.0,
@@ -126,7 +142,14 @@ def main() -> None:
         level=logging.INFO if args.verbose else logging.WARNING,
         format="%(levelname)s %(name)s: %(message)s",
     )
-    args.func(args)
+    try:
+        args.func(args)
+    except Exception as e:  # noqa: BLE001
+        from .retrieval import EmbeddingMismatchError
+
+        if isinstance(e, EmbeddingMismatchError):
+            raise SystemExit(f"error: {e}") from None
+        raise
 
 
 if __name__ == "__main__":

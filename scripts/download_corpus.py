@@ -38,7 +38,7 @@ def main() -> int:
             exit_code = 1
             continue
 
-        print(f"↓ {doc['filename']}")
+        print(f"downloading {doc['filename']}")
         try:
             with httpx.stream("GET", url, follow_redirects=True, timeout=60) as r:
                 r.raise_for_status()
